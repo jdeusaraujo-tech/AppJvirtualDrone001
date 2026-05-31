@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>JDVIRTUAL - Drone Virtual 3D</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, 'Roboto', sans-serif;
+            background: #0a0f1e;
+            color: #eef4ff;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            position: fixed;
+        }
+
+        .app-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* Título 3D luminoso */
+        .app-title {
+            position: absolute;
+            top: 18px;
+            left: 20px;
+            z-index: 25;
+            font-family: 'Segoe UI', 'Poppins', 'Impact', sans-serif;
+            font-size: 2.4rem;
+            font-weight: 900;
+            letter-spacing: 1px;
+            color: #9effff;
+            text-shadow: 
+                0 1px 0 #005c8a,
+                0 2px 0 #004d73,
+                0 3px 0 #003e5c,
+                0 4px 0 #002f45,
+                0 5px 0 #00202e,
+                0 0 12px #00ccff,
+                0 0 22px #0088ff,
+                0 0 35px #0055ff;
+        }
+
+        @media (max-width: 600px) {
+            .app-title {
+                font-size: 1.7rem;
+                top: 12px;
+                left: 16px;
+                text-shadow: 
+                    0 1px 0 #005c8a,
+                    0 2px 0 #004d73,
+                    0 3px 0 #003e5c,
+                    0 0 8px #00ccff,
+                    0 0 16px #0088ff;
+            }
+        }
+
+        /* Painel de controle e telemetria */
+        .control-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 20;
+            background: rgba(10, 18, 28, 0.85);
+            backdrop-filter: blur(12px);
+            border-top-left-radius: 28px;
+            border-top-right-radius: 28px;
+            padding: 16px 18px 24px;
+            box-shadow: 0 -8px 25px rgba(0,0,0,0.5);
+            border-top: 1px solid rgba(0, 200, 255, 0.3);
+            max-height: 48vh;
+            overflow-y: auto;
+        }
+
+        .telemetry-compact {
+            display: flex;
+            justify-content: space-between;
+            background: rgba(0,0,0,0.5);
+            border-radius: 40px;
+            padding: 8px 16px;
+            margin-bottom: 16px;
+            font-family: monospace;
+            font-weight: bold;
+            font-size: 0.85rem;
+        }
+
+        .telemetry-compact span {
+            color: #4fd1ff;
+        }
+
+        .telemetry-details {
+            background: #0f1822c9;
+            border-radius: 24px;
+            padding: 12px 14px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: space-between;
+            border: 1px solid #2c4c6c;
+        }
+
+        .metric {
+            flex: 1;
+            min-width: 70px;
+            text-align: center;
+            background: #07121e;
+            border-radius: 20px;
+            padding: 8px 6px;
+        }
+
+        .metric-label {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #7f9fbf;
+        }
+
+        .metric-value {
+            font-size: 1.3rem;
+            font-weight: bold;
+            font-family: monospace;
+            color: #caf0ff;
+        }
+
+        .battery-bar {
+            background: #2a2f36;
+            border-radius: 20px;
+            height: 8px;
+            width: 100%;
+            margin-top: 6px;
+            overflow: hidden;
+        }
+
+        .battery-fill {
+            height: 100%;
+            width: 100%;
+            background: #2ecc71;
+            transition: width 0.1s;
+        }
+
+        .commands-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin: 10px 0 12px;
+        }
+
+        .cmd-btn {
+            background: #1e2f3c;
+            border: none;
+            border-radius: 56px;
+            padding: 14px 6px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #eef4ff;
+            transition: 0.05s linear;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #0a1117;
+            touch-action: manipulation;
+            font-family: monospace;
+        }
+
+        .cmd-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #0a1117;
+            background: #2c4b62;
+        }
+
+        .special-btn {
+            background: #2c3e50;
+            color: #f1c40f;
+        }
+
+        .danger-btn {
+            background: #6d2e2e;
+            color: #ffaa88;
+        }
+
+        .reset-btn {
+            background: #1f6392;
+            color: white;
+        }
+
+        .action-row {
+            display: flex;
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .action-row .cmd-btn {
+            flex: 1;
+        }
+
+        .section-title {
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #b8e2ff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        @media (max-width: 600px) {
+            .control-overlay {
+                padding: 12px 14px 20px;
+            }
+            .cmd-btn {
+                padding: 10px 4px;
+                font-size: 0.9rem;
+            }
+            .metric-value {
+                font-size: 1.1rem;
+            }
+        }
+
+        .control-overlay::-webkit-scrollbar {
+            width: 3px;
+        }
+        .control-overlay::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .control-overlay::-webkit-scrollbar-thumb {
+            background: #2c6e8f;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div id="canvas-container"></div>
+    <div class="app-title">JDVIRTUAL - DRONE VIRTUAL 3D</div>
+
+    <div class="control-overlay">
+        <div class="telemetry-compact">
+            <div>📡 ALT: <span id="mini-alt">0.0</span>m</div>
+            <div>⚡ VEL: <span id="mini-vel">0.0</span> m/s</div>
+            <div>🔋 BATT: <span id="mini-bat">100</span>%</div>
+            <div>🧭 YAW: <span id="mini-yaw">0</span>°</div>
+        </div>
+
+        <div class="telemetry-details">
+            <div class="metric">
+                <div class="metric-label">ALTITUDE</div>
+                <div class="metric-value" id="tele-alt">0.0</div>
+                <div style="font-size:9px;">metros</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">VELOCIDADE</div>
+                <div class="metric-value" id="tele-vel">0.0</div>
+                <div style="font-size:9px;">m/s</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">GUIADA (YAW)</div>
+                <div class="metric-value" id="tele-yaw">0</div>
+                <div style="font-size:9px;">graus</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">BATERIA</div>
+                <div class="metric-value" id="tele-bat">100</div>
+                <div class="battery-bar"><div class="battery-fill" id="bat-fill"></div></div>
+            </div>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size:11px; margin-top:-8px; margin-bottom:12px; padding:0 4px;">
+            <span>📍 X: <span id="pos-x">0.0</span></span>
+            <span>📍 Z: <span id="pos-z">0.0</span></span>
+            <span>🧭 Ângulo: <span id="yaw-deg">0</span>°</span>
+        </div>
+
+        <div class="section-title">🎮 COMANDOS DE VOO (pressione e segure)</div>
+        <div class="commands-grid">
+            <button class="cmd-btn" id="cmd-forward">▲ FRENTE</button>
+            <button class="cmd-btn" id="cmd-up">⬆️ SUBIR</button>
+            <button class="cmd-btn" id="cmd-yaw-left">↩️ ROTAC. ←</button>
+            <button class="cmd-btn" id="cmd-left">◀ ESQUERDA</button>
+            <button class="cmd-btn special-btn" id="cmd-stop">⏹️ PARAR</button>
+            <button class="cmd-btn" id="cmd-right">DIREITA ▶</button>
+            <button class="cmd-btn" id="cmd-back">▼ TRÁS</button>
+            <button class="cmd-btn" id="cmd-down">⬇️ DESCER</button>
+            <button class="cmd-btn" id="cmd-yaw-right">↪️ ROTAC. →</button>
+        </div>
+        <div class="action-row">
+            <button class="cmd-btn reset-btn" id="cmd-reset">🔄 RESETAR DRONE</button>
+            <button class="cmd-btn danger-btn" id="cmd-emergency">⚠️ EMERGÊNCIA (CORTE)</button>
+        </div>
+        <div style="text-align: center; font-size: 10px; margin-top: 12px; color: #7f9fbf;">
+            💡 Toque e segure nos botões de movimento. Solte para parar gradualmente.
+        </div>
+    </div>
+</div>
+
+<script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+        }
+    }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // Estado do Drone
+    let dronePos = new THREE.Vector3(0, 1.2, 0);
+    let droneVel = new THREE.Vector3(0, 0, 0);
+    let droneYaw = 0;
+    let yawVel = 0;
+    
+    const activeCmds = {
+        forward: false, back: false, left: false, right: false,
+        up: false, down: false,
+        yawLeft: false, yawRight: false
+    };
+    
+    let batteryPercent = 100.0;
+    let isBatteryDead = false;
+    
+    const ACC_LINEAR = 5.8;
+    const ACC_ANGULAR = 2.6;
+    const DRAG_LINEAR = 3.2;
+    const DRAG_ANGULAR = 2.0;
+    const MAX_SPEED = 11.5;
+    const MAX_YAW_SPEED = 3.5;
+    const MIN_ALTITUDE = 0.2;
+    const MAX_ALTITUDE = 18.0;
+    const BOUNDS = 22;
+    const BAT_DRAIN_RATE = 4.2;
+    
+    // Elementos UI
+    const teleAlt = document.getElementById('tele-alt');
+    const teleVel = document.getElementById('tele-vel');
+    const teleBat = document.getElementById('tele-bat');
+    const teleYawSpan = document.getElementById('tele-yaw');
+    const batFill = document.getElementById('bat-fill');
+    const posXSpan = document.getElementById('pos-x');
+    const posZSpan = document.getElementById('pos-z');
+    const yawDegSpan = document.getElementById('yaw-deg');
+    const miniAlt = document.getElementById('mini-alt');
+    const miniVel = document.getElementById('mini-vel');
+    const miniBat = document.getElementById('mini-bat');
+    const miniYaw = document.getElementById('mini-yaw');
+    
+    // Configuração 3D
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x050b14);
+    scene.fog = new THREE.FogExp2(0x050b14, 0.008);
+    
+    const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(7, 5.5, 11);
+    
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+    
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.zoomSpeed = 1.0;
+    controls.rotateSpeed = 1.0;
+    controls.enableZoom = true;
+    controls.target.copy(dronePos);
+    
+    // Iluminação
+    const ambientLight = new THREE.AmbientLight(0x3a4a6e);
+    scene.add(ambientLight);
+    const mainLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    mainLight.position.set(5, 12, 4);
+    mainLight.castShadow = true;
+    scene.add(mainLight);
+    const fillLight = new THREE.PointLight(0x4488aa, 0.5);
+    fillLight.position.set(2, 3, 4);
+    scene.add(fillLight);
+    const backLight = new THREE.PointLight(0xffaa66, 0.3);
+    backLight.position.set(-3, 2, -5);
+    scene.add(backLight);
+    
+    // Chão
+    const gridHelper = new THREE.GridHelper(50, 24, 0x4fc3f7, 0x2c6e8f);
+    gridHelper.position.y = -0.05;
+    gridHelper.material.transparent = true;
+    gridHelper.material.opacity = 0.4;
+    scene.add(gridHelper);
+    
+    const groundPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(46, 46),
+        new THREE.MeshStandardMaterial({ color: 0x112d3a, roughness: 0.7, metalness: 0.1, transparent: true, opacity: 0.5 })
+    );
+    groundPlane.rotation.x = -Math.PI / 2;
+    groundPlane.position.y = -0.1;
+    groundPlane.receiveShadow = true;
+    scene.add(groundPlane);
+    
+    const axesHelper = new THREE.AxesHelper(6);
+    axesHelper.material.transparent = true;
+    axesHelper.material.opacity = 0.12;
+    scene.add(axesHelper);
+    
+    // Modelo do Drone
+    const droneGroup = new THREE.Group();
+    
+    // Corpo
+    const bodyGeo = new THREE.BoxGeometry(0.95, 0.28, 0.95);
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3a7eb6, metalness: 0.65, roughness: 0.3 });
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    body.castShadow = true;
+    droneGroup.add(body);
+    
+    // Braços
+    const armMat = new THREE.MeshStandardMaterial({ color: 0xbbccdd, metalness: 0.5 });
+    const armPos = [[0.78, 0, 0.78], [-0.78, 0, 0.78], [0.78, 0, -0.78], [-0.78, 0, -0.78]];
+    armPos.forEach(pos => {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 6), armMat);
+        arm.position.set(pos[0], pos[1] + 0.05, pos[2]);
+        arm.rotation.z = Math.PI / 2;
+        arm.castShadow = true;
+        droneGroup.add(arm);
+    });
+    
+    // Motores
+    const motorMat = new THREE.MeshStandardMaterial({ color: 0xdd8844, metalness: 0.85 });
+    const motorPos = [[0.94, 0.12, 0.94], [-0.94, 0.12, 0.94], [0.94, 0.12, -0.94], [-0.94, 0.12, -0.94]];
+    motorPos.forEach(pos => {
+        const motor = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 20), motorMat);
+        motor.position.set(pos[0], pos[1], pos[2]);
+        motor.castShadow = true;
+        droneGroup.add(motor);
+    });
+    
+    // Hélices giratórias
+    const propellerMat = new THREE.MeshStandardMaterial({ color: 0xcceeff, emissive: 0x2266aa });
+    const propellers = [];
+    const propPositions = [[0.94, 0.32, 0.94], [-0.94, 0.32, 0.94], [0.94, 0.32, -0.94], [-0.94, 0.32, -0.94]];
+    propPositions.forEach(pos => {
+        const propGroup = new THREE.Group();
+        const blade1 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.16), propellerMat);
+        const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.6), propellerMat);
+        blade1.position.x = 0.28;
+        blade2.position.z = 0.28;
+        propGroup.add(blade1);
+        propGroup.add(blade2);
+        propGroup.position.set(pos[0], pos[1], pos[2]);
+        droneGroup.add(propGroup);
+        propellers.push(propGroup);
+    });
+    
+    // Antena
+    const antennaMat = new THREE.MeshStandardMaterial({ color: 0xffaa66 });
+    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.07, 0.38, 6), antennaMat);
+    antenna.position.set(0, 0.28, 0);
+    droneGroup.add(antenna);
+    
+    // LED frontal (vai piscar vermelho/amarelo)
+    const ledMat = new THREE.MeshStandardMaterial({ color: 0xff3300, emissive: 0x441100 });
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 16), ledMat);
+    led.position.set(0, 0.1, 0.52);
+    droneGroup.add(led);
+    
+    droneGroup.castShadow = true;
+    scene.add(droneGroup);
+    droneGroup.position.copy(dronePos);
+    droneGroup.rotation.y = droneYaw;
+    
+    // Partículas decorativas
+    const particleCount = 400;
+    const particleGeo = new THREE.BufferGeometry();
+    const particlePositions = new Float32Array(particleCount * 3);
+    for (let i = 0; i < particleCount; i++) {
+        particlePositions[i*3] = (Math.random() - 0.5) * 40;
+        particlePositions[i*3+1] = (Math.random() - 0.5) * 8;
+        particlePositions[i*3+2] = (Math.random() - 0.5) * 40;
+    }
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+    const particleMat = new THREE.PointsMaterial({ color: 0x88aaff, size: 0.07, transparent: true, opacity: 0.4 });
+    const particles = new THREE.Points(particleGeo, particleMat);
+    scene.add(particles);
+    
+    // ---------- Botões de comando ----------
+    function setupHoldButton(id, cmdKey) {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        const start = (e) => {
+            e.preventDefault();
+            if (!isBatteryDead) activeCmds[cmdKey] = true;
+        };
+        const end = (e) => {
+            e.preventDefault();
+            activeCmds[cmdKey] = false;
+        };
+        btn.addEventListener('mousedown', start);
+        btn.addEventListener('mouseup', end);
+        btn.addEventListener('mouseleave', end);
+        btn.addEventListener('touchstart', start, { passive: false });
+        btn.addEventListener('touchend', end);
+        btn.addEventListener('touchcancel', end);
+    }
+    
+    setupHoldButton('cmd-forward', 'forward');
+    setupHoldButton('cmd-back', 'back');
+    setupHoldButton('cmd-left', 'left');
+    setupHoldButton('cmd-right', 'right');
+    setupHoldButton('cmd-up', 'up');
+    setupHoldButton('cmd-down', 'down');
+    setupHoldButton('cmd-yaw-left', 'yawLeft');
+    setupHoldButton('cmd-yaw-right', 'yawRight');
+    
+    document.getElementById('cmd-stop').addEventListener('click', () => {
+        droneVel.set(0, 0, 0);
+        yawVel = 0;
+    });
+    
+    document.getElementById('cmd-reset').addEventListener('click', () => {
+        dronePos.set(0, 1.2, 0);
+        droneVel.set(0, 0, 0);
+        droneYaw = 0;
+        yawVel = 0;
+        batteryPercent = 100;
+        isBatteryDead = false;
+        updateBatteryUI();
+        Object.keys(activeCmds).forEach(k => activeCmds[k] = false);
+    });
+    
+    document.getElementById('cmd-emergency').addEventListener('click', () => {
+        droneVel.set(0, 0, 0);
+        yawVel = 0;
+        batteryPercent = Math.max(0, batteryPercent - 7);
+        updateBatteryUI();
+        if (batteryPercent <= 0) isBatteryDead = true;
+    });
+    
+    function updateBatteryUI() {
+        const percent = Math.max(0, Math.min(100, batteryPercent));
+        teleBat.innerText = Math.floor(percent);
+        batFill.style.width = `${percent}%`;
+        miniBat.innerText = Math.floor(percent);
+        if (percent < 20) batFill.style.backgroundColor = '#e67e22';
+        if (percent < 10) batFill.style.backgroundColor = '#e74c3c';
+        if (percent > 20) batFill.style.backgroundColor = '#2ecc71';
+        if (percent <= 0) {
+            isBatteryDead = true;
+            batFill.style.backgroundColor = '#7f8c8d';
+            teleBat.innerText = '0';
+        }
+    }
+    
+    // Física e animação
+    let previousTime = performance.now() / 1000;
+    
+    function updatePhysics(dtSec) {
+        if (dtSec > 0.033) dtSec = 0.033;
+        
+        let anyActive = Object.values(activeCmds).some(v => v === true);
+        if (anyActive && !isBatteryDead && batteryPercent > 0) {
+            batteryPercent -= BAT_DRAIN_RATE * dtSec;
+            if (batteryPercent <= 0) {
+                batteryPercent = 0;
+                isBatteryDead = true;
+            }
+            updateBatteryUI();
+        }
+        
+        let accLinear = new THREE.Vector3(0, 0, 0);
+        let angAcc = 0;
+        
+        if (!isBatteryDead && batteryPercent > 0) {
+            if (activeCmds.forward) accLinear.z -= ACC_LINEAR;
+            if (activeCmds.back) accLinear.z += ACC_LINEAR;
+            if (activeCmds.left) accLinear.x -= ACC_LINEAR;
+            if (activeCmds.right) accLinear.x += ACC_LINEAR;
+            if (activeCmds.up) accLinear.y += ACC_LINEAR;
+            if (activeCmds.down) accLinear.y -= ACC_LINEAR;
+            if (activeCmds.yawLeft) angAcc -= ACC_ANGULAR;
+            if (activeCmds.yawRight) angAcc += ACC_ANGULAR;
+        }
+        
+        droneVel.x += accLinear.x * dtSec;
+        droneVel.z += accLinear.z * dtSec;
+        droneVel.y += accLinear.y * dtSec;
+        
+        droneVel.x *= (1 - DRAG_LINEAR * dtSec);
+        droneVel.z *= (1 - DRAG_LINEAR * dtSec);
+        droneVel.y *= (1 - DRAG_LINEAR * dtSec);
+        
+        if (droneVel.length() > MAX_SPEED) droneVel.multiplyScalar(MAX_SPEED / droneVel.length());
+        droneVel.y = Math.min(MAX_SPEED * 0.85, Math.max(-MAX_SPEED * 0.85, droneVel.y));
+        
+        yawVel += angAcc * dtSec;
+        yawVel *= (1 - DRAG_ANGULAR * dtSec);
+        yawVel = Math.min(MAX_YAW_SPEED, Math.max(-MAX_YAW_SPEED, yawVel));
+        
+        let newX = dronePos.x + droneVel.x * dtSec;
+        let newZ = dronePos.z + droneVel.z * dtSec;
+        let newY = dronePos.y + droneVel.y * dtSec;
+        
+        newX = Math.min(BOUNDS, Math.max(-BOUNDS, newX));
+        newZ = Math.min(BOUNDS, Math.max(-BOUNDS, newZ));
+        if (newY < MIN_ALTITUDE) {
+            newY = MIN_ALTITUDE;
+            if (droneVel.y < 0) droneVel.y = 0;
+        }
+        if (newY > MAX_ALTITUDE) {
+            newY = MAX_ALTITUDE;
+            if (droneVel.y > 0) droneVel.y = 0;
+        }
+        
+        dronePos.set(newX, newY, newZ);
+        droneYaw += yawVel * dtSec;
+        
+        droneGroup.position.copy(dronePos);
+        droneGroup.rotation.y = droneYaw;
+        
+        // Animação das hélices
+        const spin = Date.now() * 0.018;
+        propellers.forEach((prop, idx) => {
+            prop.rotation.y = spin * (idx % 2 === 0 ? 1 : -1);
+        });
+        
+        // Telemetria
+        const speedVal = droneVel.length();
+        const altVal = dronePos.y;
+        const yawDegrees = (droneYaw * 180 / Math.PI).toFixed(0);
+        teleAlt.innerText = altVal.toFixed(1);
+        teleVel.innerText = speedVal.toFixed(1);
+        teleYawSpan.innerText = yawDegrees;
+        posXSpan.innerText = dronePos.x.toFixed(1);
+        posZSpan.innerText = dronePos.z.toFixed(1);
+        yawDegSpan.innerText = yawDegrees;
+        miniAlt.innerText = altVal.toFixed(1);
+        miniVel.innerText = speedVal.toFixed(1);
+        miniYaw.innerText = yawDegrees;
+        
+        // Partículas decorativas seguem drone levemente
+        particles.position.x = dronePos.x * 0.2;
+        particles.position.z = dronePos.z * 0.2;
+        particles.position.y = dronePos.y * 0.15;
+        
+        controls.target.lerp(dronePos, 0.045);
+        controls.update();
+    }
+    
+    // Loop principal com pisca do LED (vermelho <-> amarelo)
+    let lastLedChange = 0;
+    function animate() {
+        const now = performance.now() / 1000;
+        let dt = Math.min(0.05, now - previousTime);
+        if (dt > 0.001) {
+            updatePhysics(dt);
+        }
+        previousTime = now;
+        
+        // Pisca LED: alterna entre vermelho e amarelo continuamente
+        // Usa onda senoidal para suavidade ou alternância com tempo. Vamos usar Math.sin para transição suave entre cores.
+        const t = Date.now() * 0.008; // velocidade da oscilação
+        // Interpola entre vermelho (0xff3300) e amarelo (0xffaa00)
+        const r = 1.0;
+        const g = 0.2 + 0.5 * (Math.sin(t) * 0.5 + 0.5); // verde varia entre 0.2 e 0.7
+        const b = 0.0;
+        const color = new THREE.Color(r, g, b);
+        const emissiveStrength = 0.3 + 0.4 * (Math.sin(t) * 0.5 + 0.5);
+        led.material.color = color;
+        led.material.emissive = new THREE.Color(r * emissiveStrength, g * emissiveStrength * 0.8, 0);
+        
+        renderer.render(scene, camera);
+        requestAnimationFrame(animate);
+    }
+    
+    window.addEventListener('resize', () => {
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height);
+    });
+    
+    updateBatteryUI();
+    animate();
+    
+    document.querySelectorAll('.cmd-btn').forEach(btn => {
+        btn.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+    });
+    
+    console.log('JDVIRTUAL Drone 3D - LED frontal piscando em vermelho/amarelo');
+</script>
+</body>
+</html>
